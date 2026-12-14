@@ -41,6 +41,7 @@ class MainActivity : Activity() {
             mixedContentMode=WebSettings.MIXED_CONTENT_NEVER_ALLOW
         }
         web.webViewClient=object:WebViewClient() {
+            override fun onPageFinished(view:WebView,url:String) { route(intent) }
             override fun shouldOverrideUrlLoading(view:WebView,request:WebResourceRequest)=true
             override fun shouldInterceptRequest(view:WebView,request:WebResourceRequest)=
                 WebResourceResponse("text/plain","utf-8",ByteArrayInputStream(ByteArray(0)))
@@ -60,10 +61,23 @@ class MainActivity : Activity() {
             if(scheduler.getPendingJob(id)?.service?.className=="az.temiz.CleanJobService") scheduler.cancel(id)
         }
     }
+    private fun route(i:Intent?) {
+        val page=i?.action
+        if(page in listOf("monitor","cache","ram")) {
+            i?.action=null
+            js("go('$page')")
+        }
+    }
+    override fun onNewIntent(i:Intent) { super.onNewIntent(i); setIntent(i); route(i) }
     override fun onResume() {
         super.onResume()
         js("window.refresh && refresh()")
         CleanWidgetProvider.refresh(this)
+        val opened=prefs.getString("openedPkg",null)
+        if(opened!=null) {
+            prefs.edit().remove("openedPkg").apply()
+            later { CacheQueue.finish(applicationContext,opened,true) }
+        }
     }
     override fun onSaveInstanceState(outState:Bundle) {
         super.onSaveInstanceState(outState)
@@ -96,7 +110,8 @@ class MainActivity : Activity() {
         @JavascriptInterface fun request(token:Int,page:String,filter:String,offset:Int) {
             if(io.isShutdown) return
             io.execute {
-                val data=try { Dashboard.read(this@MainActivity,db,page,filter,offset.coerceIn(0,10000000)) }
+                val mode=if(page=="ram" && filter.isBlank()) "1" else filter
+                val data=try { Dashboard.read(this@MainActivity,db,page,mode,offset.coerceIn(0,10000000)) }
                     catch (_:Exception) { JSONObject().put("error",true) }
                 js("window.receive && receive($token,"+JSONObject.quote(data.toString())+")")
             }
@@ -107,10 +122,61 @@ class MainActivity : Activity() {
             val id=args.optLong("id",-1)
             when(action) {
                 "scan" -> if(!ScanEngine.busy.get() && !scans.isShutdown) scans.execute {
+                    Status.show(applicationContext,"Skan gedir",true)
                     ScanEngine.run(applicationContext,true)
+                    val state=db.latest()?.optString("state")
+                    Status.show(applicationContext,if(state=="done") "Skan tamamlandı" else "Skan natamamdır")
                     js("window.refresh && refresh()")
                 }
-                "stop" -> ScanEngine.pause(applicationContext)
+                "stop" -> {
+                    Status.stop.set(true)
+                    ScanEngine.pause(applicationContext)
+                    Status.show(applicationContext,"Fasilə")
+                }
+                "optimize" -> ui {
+                    web.clearCache(false)
+                    later { Status.clean(applicationContext,false) }
+                }
+                "toggleApp" -> later { Optimizer.toggle(applicationContext,args.getString("pkg")) }
+                "checkApps" -> later {
+                    Status.show(applicationContext,"Keş yoxlanılır",true)
+                    Optimizer.summary(applicationContext)
+                    Status.show(applicationContext,"Keş ölçüldü")
+                }
+                "enqueue" -> later { CacheQueue.select(applicationContext,args.getJSONArray("packages")) }
+                "cancelQueue" -> later {
+                    val first=CacheQueue.entries(applicationContext).optString(0)
+                    if(first.isNotEmpty()) CacheQueue.finish(applicationContext,first,false)
+                }
+                "nextApp" -> later {
+                    val c=applicationContext
+                    val pkg=CacheQueue.entries(c).getString(0)
+                    require(Optimizer.canManage(c,pkg))
+                    val before=Optimizer.cache(c,pkg)
+                    ui {
+                        require(Optimizer.canManage(c,pkg))
+                        prefs.edit().putLong("queueBefore",before ?: -1).putString("openedPkg",pkg).apply()
+                        startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.fromParts("package",pkg,null)))
+                    }
+                }
+                "notice" -> ui {
+                    val mode=args.getString("mode")
+                    require(mode in setOf("off","silent","active"))
+                    prefs.edit().putString("notice",mode).apply()
+                    if(mode!="off" && Build.VERSION.SDK_INT>=33 && !Access.granted(this@MainActivity,android.Manifest.permission.POST_NOTIFICATIONS))
+                        requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS),3)
+                    else {
+                        Status.show(applicationContext,"Gözləmədə")
+                        js("refresh()")
+                    }
+                }
+                "allCache" -> ui {
+                    if(Optimizer.global(this@MainActivity)) AlertDialog.Builder(this@MainActivity)
+                        .setMessage("Sistem bütün xarici keşlərə, o cümlədən qorunan tətbiqlərə təsir edə bilər. Davam edilsin?")
+                        .setNegativeButton("İmtina",null).setPositiveButton("Sistemə keç"){_,_->
+                            startActivity(Intent(android.os.storage.StorageManager.ACTION_CLEAR_APP_CACHE))
+                        }.show()
+                }
                 "visual" -> ui { requestPermissions(Access.permissions(),1) }
                 "audio" -> ui { requestPermissions(arrayOf(Access.audio()),2) }
                 "folder","document" -> ui {
@@ -140,8 +206,13 @@ class MainActivity : Activity() {
                     require(theme in setOf("dark","light","amoled"))
                     prefs.edit().putString("theme",theme).apply()
                 }
-                "plan" -> later { Plan.configure(applicationContext,args.getLong("minutes"),
-                    args.getBoolean("enabled"),args.getBoolean("charging")) }
+                "plan" -> later {
+                    val enabled=args.getBoolean("enabled")
+                    prefs.edit().putBoolean("onlyLow",args.optBoolean("onlyLow"))
+                        .putBoolean("autoOwn",args.optBoolean("autoOwn")).putBoolean("paused",false).apply()
+                    Plan.configure(applicationContext,args.getLong("minutes"),enabled,args.getBoolean("charging")).result.get()
+                    Status.show(applicationContext,if(enabled) "Plan aktivdir" else "Plan sönülüdür")
+                }
                 "unprotect" -> later { db.change("DELETE FROM exclusions WHERE path=?",args.getString("path")) }
                 "recheck" -> later { recovery.reconcile(id) }
                 "preview","protect","protectFolder","original","unlock","trash","restore","purge" -> later {
@@ -235,6 +306,7 @@ class MainActivity : Activity() {
     }
     override fun onRequestPermissionsResult(code:Int,p:Array<out String>,r:IntArray) {
         super.onRequestPermissionsResult(code,p,r)
+        if(code==3) Status.show(applicationContext,"Gözləmədə")
         if(code==1) prefs.edit().putLong("selection",System.currentTimeMillis()).apply()
         js("refresh()")
     }

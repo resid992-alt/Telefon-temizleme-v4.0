@@ -32,7 +32,7 @@ class CleanWidgetProvider : AppWidgetProvider() {
         val views=RemoteViews(context.packageName,R.layout.widget_clean)
         views.setTextViewText(R.id.widget_stats,"RAM $ram · Boş $disk")
         views.setOnClickPendingIntent(R.id.widget_root,shortcut(context))
-        views.setOnClickPendingIntent(R.id.widget_btn_clean,shortcut(context))
+        views.setOnClickPendingIntent(R.id.widget_btn_clean,Status.open(context,"cache"))
         manager.updateAppWidget(ids,views)
     }
 }
@@ -43,14 +43,14 @@ class CleanTileService : TileService() {
         qsTile?.apply {
             state=Tile.STATE_INACTIVE
             label="Təmiz Telefon"
-            subtitle="Yoxlamanı aç"
+            subtitle="RAM mərkəzi"
             updateTile()
         }
     }
     @Suppress("DEPRECATION")
     override fun onClick() {
         super.onClick()
-        if(Build.VERSION.SDK_INT>=34) startActivityAndCollapse(shortcut(this))
-        else startActivityAndCollapse(launch(this))
+        if(Build.VERSION.SDK_INT>=34) startActivityAndCollapse(Status.open(this,"ram"))
+        else startActivityAndCollapse(launch(this).setAction("ram"))
     }
 }

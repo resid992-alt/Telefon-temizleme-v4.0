@@ -44,8 +44,7 @@ internal object Monitor {
         val packages = pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
             .map { it.activityInfo.applicationInfo }.distinctBy { it.packageName }
         for (a in packages) {
-            if (!all && a.packageName != c.packageName) continue
-            val sizes = runCatching {
+            val sizes = if (!all && a.packageName != c.packageName) null else runCatching {
                 stats.queryStatsForPackage(a.storageUuid, a.packageName, Process.myUserHandle())
             }.getOrNull()
             result.put(JSONObject().put("name", a.loadLabel(pm).toString()).put("pkg", a.packageName)

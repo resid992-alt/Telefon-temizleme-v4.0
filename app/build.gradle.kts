@@ -12,8 +12,8 @@ android {
         minSdk = 30
         targetSdk = 34
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        versionCode = 11
-        versionName = "5.0"
+        versionCode = 12
+        versionName = "5.1"
     }
 
     // The preserved v4 source and WebView assets must never ship in v5.

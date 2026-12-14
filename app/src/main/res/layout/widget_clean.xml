@@ -43,7 +43,7 @@
         android:background="@drawable/bg_widget_btn"
         android:paddingLeft="14dp"
         android:paddingRight="14dp"
-        android:text="PANEL"
+        android:text="KEŞ"
         android:textColor="#06241A"
         android:textSize="12sp"
         android:textStyle="bold"/>

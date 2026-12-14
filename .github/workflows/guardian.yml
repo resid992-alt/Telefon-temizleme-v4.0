@@ -1,7 +1,7 @@
 name: Guardian V5
 on:
   push:
-    branches: [dev/v5-smart-system-guardian]
+    branches: [dev/v5-smart-system-guardian, dev/v5.1-smart-optimization]
     paths:
       - 'app/**'
       - '*.gradle.kts'

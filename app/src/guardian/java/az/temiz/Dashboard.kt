@@ -24,10 +24,16 @@ internal object Dashboard {
             .put("stats",db.row("""SELECT COUNT(*) n,SUM(bytes) bytes,
                 SUM(CASE WHEN evaluated=1 THEN 1 ELSE 0 END) hashed FROM files WHERE run=?""",run))
         if(!busy && last?.optString("state")=="running") last.put("state","paused")
-        if(page in listOf("home","monitor","plan")) {
+        data.put("notice",Status.choice(c)).put("canNotify",Status.allowed(c))
+            .put("stage",prefs.getString("stage","Gözləmədə")).put("next",prefs.getLong("next",0L))
+            .put("onlyLow",prefs.getBoolean("onlyLow",false)).put("autoOwn",prefs.getBoolean("autoOwn",false))
+            .put("enabled",prefs.getBoolean("scheduled",false))
+            .put("operations",JSONArray(prefs.getString("optimizations","[]")))
+        if(page=="ram" || page=="cache") data.put("center",Optimizer.list(c,page,filter,offset))
+        if(page in listOf("home","monitor","plan","cache","ram")) {
             val sample=Monitor.read(c)
             data.put("sample",sample)
-            if(page=="monitor" && filter=="apps") data.put("apps",Monitor.apps(c))
+
             if(page=="home") {
                 val history=sample.getJSONArray("history")
                 val lows=(maxOf(0,history.length()-3) until history.length()).map {

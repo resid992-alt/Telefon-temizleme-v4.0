@@ -40,6 +40,61 @@ class DeviceTest {
         Plan.configure(c,1440,false,true).result.get(10,TimeUnit.SECONDS)
         assertTrue(wm.getWorkInfosForUniqueWork("guardian.periodic").get(10,TimeUnit.SECONDS).none { !it.state.isFinished })
         assertTrue(Access.media(c).isEmpty())
+        val p=c.prefs
+        val notifications=c.getSystemService(android.app.NotificationManager::class.java)
+        fun awaitNotice(visible:Boolean) {
+            repeat(50) {
+                if(notifications.activeNotifications.any { it.id==Status.ID }==visible) return
+                Thread.sleep(100)
+            }
+            fail("Notification visibility expected $visible")
+        }
+        p.edit().putString("notice","silent").apply()
+        if(Build.VERSION.SDK_INT>=33) {
+            assertFalse(Status.allowed(c))
+            Status.show(c,"Denied")
+            awaitNotice(false)
+            ins.uiAutomation.grantRuntimePermission(c.packageName,Manifest.permission.POST_NOTIFICATIONS)
+        }
+        Status.show(c,"Checking")
+        awaitNotice(true)
+        val note=notifications.activeNotifications.first { it.id==Status.ID }.notification
+        assertEquals(3,note.actions.size)
+        assertNotNull(note.contentIntent)
+        p.edit().putString("notice","active").apply()
+        Status.show(c,"Finished")
+        awaitNotice(false)
+        Status.show(c,"Working",true)
+        awaitNotice(true)
+        p.edit().putString("notice","off").apply()
+        Status.show(c,"Off")
+        awaitNotice(false)
+        val sample=org.json.JSONObject().put("disk",2000000000L).put("free",150000000L)
+            .put("temp",26.0).put("thermal",0).put("battery",80)
+        assertNull(SilentScan.reason(sample,true))
+        assertNotNull(SilentScan.reason(sample.put("free",900000000L),true))
+        assertNotNull(SilentScan.reason(sample.put("temp",43),false))
+        assertNotNull(SilentScan.reason(sample.put("temp",25).put("battery",10),false))
+        assertFalse(Optimizer.global(c))
+        assertTrue(Optimizer.blocked(c,"com.android.settings"))
+        p.edit().putStringSet("protectedApps",setOf("guarded.fixture")).apply()
+        assertTrue(Optimizer.blocked(c,"guarded.fixture"))
+        CacheQueue.select(c,org.json.JSONArray().put("com.android.settings").put("guarded.fixture"))
+        assertEquals(0,CacheQueue.entries(c).length())
+        p.edit().putString("cacheQueue","[\"cancel.fixture\"]").apply()
+        CacheQueue.finish(c,"cancel.fixture",false)
+        assertEquals(0,CacheQueue.entries(c).length())
+        val folder=java.io.File(c.cacheDir,"guardian-icons").apply { mkdirs() }
+        val icon=java.io.File(folder,"a".repeat(64)+".png").apply { writeBytes(ByteArray(2048)) }
+        val other=java.io.File(folder,"not-managed.txt").apply { writeText("must remain") }
+        assertEquals(0L,Optimizer.clear(c){true})
+        assertTrue(icon.exists())
+        val measured=Optimizer.optimize(c,false){false}
+        assertTrue(measured.getLong("removed")>=2048L)
+        assertTrue(measured.getLong("before")>0 && measured.getLong("after")>0)
+        assertFalse(icon.exists())
+        assertEquals("must remain",other.readText())
+        assertEquals(0L,Optimizer.clear(c){false})
         val old=c.getSharedPreferences("s",0)
         old.edit().putStringSet("wl",setOf("legacy.fixture")).commit()
         ScanEngine.run(c,true)
@@ -66,6 +121,13 @@ class DeviceTest {
         }
         waitFor("document.body.innerText.includes('Resurs istifadəsi')")
         waitFor("Array.from(document.querySelectorAll('.meter')).every(m=>m.querySelector('b').getBoundingClientRect().bottom<m.getBoundingClientRect().bottom)")
+        waitFor("document.querySelectorAll('nav button').length===4")
+        for(key in listOf("ram","cache")) {
+            eval("document.getElementById('$key-gauge').click()")
+            waitFor("!!document.querySelector('main section') && document.querySelector('h1').textContent===pages['$key']")
+            eval("go('home')")
+            waitFor("!!document.getElementById('ram-gauge')")
+        }
         for(theme in listOf("light","amoled","dark")) {
             eval("act('theme',{theme:'$theme'})")
             waitFor("document.documentElement.dataset.theme==='$theme'")
