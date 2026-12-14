@@ -40,6 +40,10 @@ function btn(text,fn,cls='',ic='') {
 }
 function act(action,args={}) {Guardian.act(action,JSON.stringify(args)); if(action==='scan'||action==='stop')setTimeout(refresh,180)}
 function action(label,op,id,cls) {return btn(label,()=>act(op,{id}),cls)}
+function replaceContent(target,...children){
+ target.textContent='';
+ for(const child of children)target.appendChild(child);
+}
 function row(title,value,cls) {return box('row',el('span',title),el('strong',value==null?na:value,cls))}
 function note(t,cls){return el('p',t,cls)}
 function bytes(n){
@@ -51,11 +55,11 @@ const dt=n=>n?new Date(n).toLocaleString('az-AZ'):na;
 const val=(n,u)=>n==null?na:n+u;
 function go(key,category='',pos=0){
  page=key;filter=category;offset=pos;
- root.replaceChildren(note('Oxunur…'));
+ replaceContent(root,note('Oxunur…'));
  window.scrollTo(0,0); tabs(); refresh();
 }
 function tabs(){
- $('tabs').replaceChildren();
+ replaceContent($('tabs'));
  for(const [key,label] of Object.entries({home:'Ana',clean:'Təmizlik',dup:'Təkrar',monitor:'Monitor',more:'Menyu'})) {
   const active=key===page||(page==='deep'&&key==='clean')||(key==='more'&&!['home','clean','deep','dup','monitor'].includes(page));
   $('tabs').append(btn(label,()=>go(key),active?'active':'',key));
@@ -74,10 +78,10 @@ document.addEventListener('visibilitychange',refresh);
 function receive(seq,payload){
  if(seq!==token)return;
  const d=JSON.parse(payload);
- if(d.error){root.replaceChildren(note('Məlumat oxunmadı.'),btn('Təkrar yoxla',refresh));return}
+ if(d.error){replaceContent(root,note('Məlumat oxunmadı.'),btn('Təkrar yoxla',refresh));return}
  busy=d.busy;
  document.documentElement.dataset.theme=d.theme;
- root.replaceChildren(el('h1',pages[page]));
+ replaceContent(root,el('h1',pages[page]));
  if(page==='home')home(d);
  if(['clean','deep','dup'].includes(page))files(d);
  if(page==='monitor')monitor(d);
