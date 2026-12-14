@@ -11,6 +11,7 @@ android {
         applicationId = "az.temiz.cleaner"
         minSdk = 30
         targetSdk = 34
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         versionCode = 11
         versionName = "5.0"
     }
@@ -19,7 +20,7 @@ android {
     sourceSets.getByName("main") {
         java.setSrcDirs(listOf("src/guardian/java"))
         assets.setSrcDirs(listOf("src/guardian/assets"))
-        res.exclude("xml/accessibility_service_config.xml")
+
     }
 
     buildTypes {
@@ -49,4 +50,11 @@ android {
         abortOnError = false
         checkReleaseBuilds = false
     }
+}
+
+dependencies {
+    implementation("androidx.work:work-runtime-ktx:2.9.1")
+    testImplementation("junit:junit:4.13.2")
+    androidTestImplementation("androidx.test:runner:1.5.2")
+    androidTestImplementation("androidx.test.ext:junit:1.1.5")
 }
