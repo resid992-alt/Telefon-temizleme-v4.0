@@ -72,10 +72,21 @@ jobs:
       - name: Prepare disposable emulator
         run: |
           export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
+          export ANDROID_USER_HOME="$HOME/.android"
+          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo "ANDROID_USER_HOME=$ANDROID_USER_HOME" >> "$GITHUB_ENV"
+          echo "ANDROID_AVD_HOME=$ANDROID_AVD_HOME" >> "$GITHUB_ENV"
           image="system-images;android-${{ matrix.sdk }};google_apis;x86_64"
           sudo chmod 666 /dev/kvm
           timeout 300 sdkmanager --install "$image" "emulator" >sdk.log || { tail -c 1200 sdk.log; exit 1; }
-          echo no | timeout 45 avdmanager create avd --name guardian --package "$image" --device pixel_4
+          folder="$ANDROID_AVD_HOME/guardian.avd"
+          echo no | timeout 45 avdmanager create avd --name guardian --package "$image" --device pixel_4 --path "$folder"
+          test -s "$folder/config.ini"
+          if [ ! -s "$ANDROID_AVD_HOME/guardian.ini" ]; then
+            printf 'avd.ini.encoding=UTF-8\npath=%s\ntarget=android-%s\n' "$folder" "${{ matrix.sdk }}" > "$ANDROID_AVD_HOME/guardian.ini"
+          fi
+          emulator -list-avds | grep -x guardian
           emulator -accel-check
       - name: Run offline Android checks
         run: bash ci/emulator.sh ${{ matrix.sdk }}
