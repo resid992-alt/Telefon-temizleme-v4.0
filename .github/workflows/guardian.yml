@@ -1,4 +1,4 @@
-name: Guardian V5
+name: Smart Optimization V5.1
 on:
   push:
     branches: [dev/v5-smart-system-guardian, dev/v5.1-smart-optimization]
@@ -36,7 +36,9 @@ jobs:
           "$BT/aapt" dump badging "$APK" | head -1
           "$BT/aapt" dump permissions "$APK" | tee permissions.txt
           ! grep -E 'permission.(INTERNET|KILL_BACKGROUND_PROCESSES|MANAGE_EXTERNAL_STORAGE|REQUEST_DELETE_PACKAGES|REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)' permissions.txt
-          unzip -p "$APK" assets/index.html | grep 'Guardian'
+          unzip -p "$APK" assets/index.html | grep -F 'Smart Optimization · 5.1'
+          unzip -p "$APK" assets/app.js | grep -F "Guardian.request("
+          "$BT/aapt" dump badging "$APK" | grep -F "package: name='az.temiz.cleaner' versionCode='12' versionName='5.1'"
           unzip -p "$APK" 'classes*.dex' > /tmp/g.dex
           if grep -qaE 'Laz/temiz/(CacheAccessibilityService|Cleaner|CleanJobService)' /tmp/g.dex; then exit 1; fi
           cp "$APK" guardian-unsigned.apk

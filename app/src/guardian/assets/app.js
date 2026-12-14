@@ -238,6 +238,7 @@ function monitor(d){
 }
 function optimize(){
  act('optimize');
+ if(page==='cache')go('home');
 }
 function showResult(r){
  const n=card(r.kind+' · '+dt(r.at));

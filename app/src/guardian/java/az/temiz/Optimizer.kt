@@ -25,6 +25,7 @@ import java.nio.file.Files
 
 internal object Optimizer {
     private val icons=LruCache<String,String>(40)
+    private var storeIcons=true
     private fun folder(c:Context)=File(c.cacheDir,"guardian-icons")
     private val pattern=Regex("[0-9a-f]{64}\\.png")
     private fun managed(c:Context):List<File> {
@@ -35,6 +36,7 @@ internal object Optimizer {
     fun ownedBytes(c:Context)=managed(c).sumOf { it.length() }
     @Synchronized fun clear(c:Context,stop:()->Boolean):Long {
         icons.evictAll()
+        storeIcons=false
         var removed=0L
         for(file in managed(c)) {
             if(stop()) break
@@ -61,7 +63,7 @@ internal object Optimizer {
             bmp.compress(Bitmap.CompressFormat.PNG,95,out)
             bmp.recycle()
             out.toByteArray().also {
-                if(dir.isDirectory || dir.mkdir()) runCatching { if(file.createNewFile()) file.writeBytes(it) }
+                if(storeIcons && (dir.isDirectory || dir.mkdir())) runCatching { if(file.createNewFile()) file.writeBytes(it) }
             }
         }
         Base64.encodeToString(bytes,Base64.NO_WRAP).also { icons.put(key,it) }

@@ -86,14 +86,14 @@ class DeviceTest {
         assertEquals(0,CacheQueue.entries(c).length())
         val folder=java.io.File(c.cacheDir,"guardian-icons").apply { mkdirs() }
         val icon=java.io.File(folder,"a".repeat(64)+".png").apply { writeBytes(ByteArray(2048)) }
-        val other=java.io.File(folder,"not-managed.txt").apply { writeText("must remain") }
+        val unrelated=java.io.File(folder,"not-managed.txt").apply { writeText("must remain") }
         assertEquals(0L,Optimizer.clear(c){true})
         assertTrue(icon.exists())
         val measured=Optimizer.optimize(c,false){false}
         assertTrue(measured.getLong("removed")>=2048L)
         assertTrue(measured.getLong("before")>0 && measured.getLong("after")>0)
         assertFalse(icon.exists())
-        assertEquals("must remain",other.readText())
+        assertEquals("must remain",unrelated.readText())
         assertEquals(0L,Optimizer.clear(c){false})
         val old=c.getSharedPreferences("s",0)
         old.edit().putStringSet("wl",setOf("legacy.fixture")).commit()
