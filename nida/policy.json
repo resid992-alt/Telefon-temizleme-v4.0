@@ -1,0 +1,81 @@
+{
+  "version": 1,
+  "mode": "local_advice_only",
+  "safety": {
+    "network": false,
+    "autoDelete": false,
+    "autoTerminate": false,
+    "privilegeEscalation": false,
+    "unknown": "skip",
+    "protected": [
+      "system",
+      "security",
+      "credentials",
+      "backup",
+      "user_exclusion",
+      "original"
+    ],
+    "exclusions": {
+      "resources": [],
+      "folders": []
+    },
+    "minimumConfirmations": {
+      "personal": 2,
+      "permanent": 2
+    }
+  },
+  "limits": {
+    "diskFreeRatio": 0.1,
+    "ramAvailableRatio": 0.1,
+    "consecutive": 3,
+    "batteryC": 42,
+    "largeBytes": 104857600,
+    "unchangedDays": 90,
+    "growthBytes": 1073741824,
+    "windowMs": 86400000,
+    "cpuPct": 90,
+    "vramRatio": 0.9
+  },
+  "rules": {
+    "disk": {
+      "reason": "Boş yer 10% və ya azdır.",
+      "benefit": "İri fayllara baxın. Yeniləmə üçün yer qala bilər.",
+      "risk": "medium"
+    },
+    "ram": {
+      "reason": "Üç ardıcıl ölçmədə əlçatan RAM 10%-dən azdır.",
+      "benefit": "Paralel ağır işləri azaltmaq təzyiqi azalda bilər.",
+      "risk": "low"
+    },
+    "heat": {
+      "reason": "Batareya 42 °C həddinə çatıb.",
+      "benefit": "Ağır işi təxirə salmaq yükü azalda bilər.",
+      "risk": "low"
+    },
+    "old": {
+      "reason": "100 MiB və daha böyük fayllar 90 gündür dəyişməyib.",
+      "benefit": "Arxiv üçün namizədləri əl ilə yoxlayın. İstifadəsizlik məlum deyil.",
+      "risk": "high"
+    },
+    "copies": {
+      "reason": "Tam SHA-256 nüsxələri aşkarlandı.",
+      "benefit": "Orijinalı qoruyaraq artıq nüsxələri nəzərdən keçirin.",
+      "risk": "medium"
+    },
+    "growth": {
+      "reason": "Bir gün ərzində boş yer ən azı 1 GiB azalıb.",
+      "benefit": "Yeni endirmələri yoxlayın.",
+      "risk": "low"
+    },
+    "cpu": {
+      "reason": "Üç ölçmədə CPU yükü 90%-ə çatıb.",
+      "benefit": "Ağır işləri bölüşdürün.",
+      "risk": "low"
+    },
+    "vram": {
+      "reason": "Video yaddaş büdcəsinin 90%-i istifadə olunur.",
+      "benefit": "Render ölçüsünü azaldaraq yükü yüngülləşdirin.",
+      "risk": "low"
+    }
+  }
+}

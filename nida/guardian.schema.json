@@ -1,0 +1,383 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "NIDA System Guardian • 1",
+  "type": "object",
+  "properties": {
+    "version": {
+      "const": 1
+    },
+    "platform": {
+      "enum": [
+        "android",
+        "windows"
+      ]
+    },
+    "timeMs": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "ram": {
+      "type": "object",
+      "properties": {
+        "total": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "available": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        }
+      },
+      "required": [
+        "total",
+        "available"
+      ],
+      "additionalProperties": false
+    },
+    "cpu": {
+      "type": "object",
+      "properties": {
+        "loadPct": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 100
+        },
+        "temperatureC": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": -273.15
+        }
+      },
+      "required": [
+        "loadPct",
+        "temperatureC"
+      ],
+      "additionalProperties": false
+    },
+    "vram": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "adapter": {
+            "type": "string",
+            "minLength": 1
+          },
+          "scope": {
+            "enum": [
+              "device",
+              "process"
+            ]
+          },
+          "budgetBytes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "usedBytes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          }
+        },
+        "required": [
+          "adapter",
+          "scope",
+          "budgetBytes",
+          "usedBytes"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "volumes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "kind": {
+            "enum": [
+              "ssd",
+              "hdd",
+              "flash",
+              "unknown"
+            ]
+          },
+          "bus": {
+            "enum": [
+              "usb",
+              "internal",
+              "other",
+              "unknown"
+            ]
+          },
+          "total": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "free": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "temperatureC": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": -273.15
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "bus",
+          "total",
+          "free",
+          "temperatureC"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "battery": {
+      "type": "object",
+      "properties": {
+        "percent": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 100
+        },
+        "temperatureC": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": -273.15
+        },
+        "charging": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "percent",
+        "temperatureC",
+        "charging"
+      ],
+      "additionalProperties": false
+    },
+    "network": {
+      "enum": [
+        "offline",
+        "online",
+        "unverified",
+        null
+      ]
+    },
+    "scan": {
+      "type": "object",
+      "properties": {
+        "state": {
+          "enum": [
+            "complete",
+            "partial",
+            "denied",
+            "paused",
+            "unavailable"
+          ]
+        },
+        "oldLargeCount": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "duplicateBytes": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        }
+      },
+      "required": [
+        "state",
+        "oldLargeCount",
+        "duplicateBytes"
+      ],
+      "additionalProperties": false
+    },
+    "missing": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1
+          },
+          "reason": {
+            "enum": [
+              "unsupported",
+              "permission",
+              "unavailable"
+            ]
+          }
+        },
+        "required": [
+          "path",
+          "reason"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "events": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/event"
+      }
+    },
+    "recommendations": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/recommendation"
+      }
+    }
+  },
+  "required": [
+    "version",
+    "platform",
+    "timeMs",
+    "ram",
+    "cpu",
+    "vram",
+    "volumes",
+    "battery",
+    "network",
+    "scan",
+    "missing",
+    "events",
+    "recommendations"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "event": {
+      "type": "object",
+      "properties": {
+        "timeMs": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "operation": {
+          "type": "string",
+          "minLength": 1
+        },
+        "resourceId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "category": {
+          "type": "string",
+          "minLength": 1
+        },
+        "bytes": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "result": {
+          "enum": [
+            "confirmed",
+            "cancelled",
+            "failed",
+            "pending",
+            "unknown"
+          ]
+        },
+        "recoverable": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "timeMs",
+        "operation",
+        "resourceId",
+        "category",
+        "bytes",
+        "result",
+        "recoverable"
+      ],
+      "additionalProperties": false
+    },
+    "recommendation": {
+      "type": "object",
+      "properties": {
+        "rule": {
+          "type": "string",
+          "minLength": 1
+        },
+        "resourceId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1
+        },
+        "benefit": {
+          "type": "string",
+          "minLength": 1
+        },
+        "risk": {
+          "enum": [
+            "low",
+            "medium",
+            "high"
+          ]
+        }
+      },
+      "required": [
+        "rule",
+        "resourceId",
+        "reason",
+        "benefit",
+        "risk"
+      ],
+      "additionalProperties": false
+    }
+  }
+}
