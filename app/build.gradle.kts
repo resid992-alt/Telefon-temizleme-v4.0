@@ -11,8 +11,15 @@ android {
         applicationId = "az.temiz.cleaner"
         minSdk = 30
         targetSdk = 34
-        versionCode = 10
-        versionName = "4.0"
+        versionCode = 11
+        versionName = "5.0"
+    }
+
+    // The preserved v4 source and WebView assets must never ship in v5.
+    sourceSets.getByName("main") {
+        java.setSrcDirs(listOf("src/guardian/java"))
+        assets.setSrcDirs(listOf("src/guardian/assets"))
+        res.exclude("xml/accessibility_service_config.xml")
     }
 
     buildTypes {
