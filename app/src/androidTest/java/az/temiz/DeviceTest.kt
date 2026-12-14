@@ -26,9 +26,14 @@ class DeviceTest {
         assertEquals(PackageManager.PERMISSION_DENIED,c.checkSelfPermission(Manifest.permission.INTERNET))
         val service=c.packageManager.getServiceInfo(ComponentName(c,CleanTileService::class.java),0)
         assertEquals(Manifest.permission.BIND_QUICK_SETTINGS_TILE,service.permission)
-        assertTrue(AppWidgetManager.getInstance(c).installedProviders.any {
-            it.provider==ComponentName(c,CleanWidgetProvider::class.java)
-        })
+        // The package-added broadcast may arrive after instrumentation starts on a fresh device.
+        val widget=ComponentName(c,CleanWidgetProvider::class.java)
+        val manager=AppWidgetManager.getInstance(c)
+        val deadline=android.os.SystemClock.elapsedRealtime()+15000
+        while(manager.installedProviders.none { it.provider==widget } &&
+            android.os.SystemClock.elapsedRealtime()<deadline) Thread.sleep(250)
+        assertTrue("Guardian widget is missing from AppWidgetManager",
+            manager.installedProviders.any { it.provider==widget })
         Plan.configure(c,1440,true,true).result.get(10,TimeUnit.SECONDS)
         val wm=WorkManager.getInstance(c)
         assertTrue(wm.getWorkInfosForUniqueWork("guardian.periodic").get(10,TimeUnit.SECONDS).any { !it.state.isFinished })
