@@ -1,0 +1,82 @@
+name: Guardian V5
+on:
+  push:
+    branches: [dev/v5-smart-system-guardian]
+    paths:
+      - 'app/**'
+      - '*.gradle.kts'
+      - 'gradle.properties'
+      - '.github/workflows/guardian.yml'
+      - 'ci/**'
+      - 'nida/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  assemble:
+    runs-on: ubuntu-latest
+    timeout-minutes: 22
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+      - run: node --check app/src/guardian/assets/app.js && node ci/nida-test.mjs
+      - run: gradle testDebugUnitTest assembleDebug assembleDebugAndroidTest assembleRelease --no-daemon --console=plain
+      - name: Inspect release
+        run: |
+          APK=app/build/outputs/apk/release/app-release-unsigned.apk
+          BT="$ANDROID_HOME/build-tools/$(ls -1 "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
+          "$BT/aapt" dump badging "$APK" | head -1
+          "$BT/aapt" dump permissions "$APK" | tee permissions.txt
+          ! grep -E 'permission.(INTERNET|KILL_BACKGROUND_PROCESSES|MANAGE_EXTERNAL_STORAGE|REQUEST_DELETE_PACKAGES|REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)' permissions.txt
+          unzip -p "$APK" assets/index.html | grep 'Guardian'
+          unzip -p "$APK" 'classes*.dex' > /tmp/g.dex
+          if grep -qaE 'Laz/temiz/(CacheAccessibilityService|Cleaner|CleanJobService)' /tmp/g.dex; then exit 1; fi
+          cp "$APK" guardian-unsigned.apk
+          cp app/build/outputs/apk/debug/app-debug.apk debug.apk
+          cp app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk tests.apk
+          sha256sum guardian-unsigned.apk > unsigned.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: guardian-v5
+          path: |
+            guardian-unsigned.apk
+            unsigned.sha256
+            permissions.txt
+            debug.apk
+            tests.apk
+            app/build/test-results/testDebugUnitTest/*.xml
+          if-no-files-found: error
+  device:
+    needs: assemble
+    runs-on: ubuntu-latest
+    timeout-minutes: 22
+    strategy:
+      fail-fast: false
+      matrix:
+        sdk: [30, 36]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: guardian-v5
+      - name: Run offline Android checks
+        run: bash ci/emulator.sh ${{ matrix.sdk }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: emulator-${{ matrix.sdk }}
+          path: |
+            device.txt
+            panel.png
+            errors.txt
+            boot.txt
