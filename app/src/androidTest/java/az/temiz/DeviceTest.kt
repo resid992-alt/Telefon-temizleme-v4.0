@@ -65,6 +65,7 @@ class DeviceTest {
             fail("UI assertion $check failed. "+eval("document.body.innerText"))
         }
         waitFor("document.body.innerText.includes('Resurs istifadəsi')")
+        waitFor("Array.from(document.querySelectorAll('.meter')).every(m=>m.querySelector('b').getBoundingClientRect().bottom<m.getBoundingClientRect().bottom)")
         for(theme in listOf("light","amoled","dark")) {
             eval("act('theme',{theme:'$theme'})")
             waitFor("document.documentElement.dataset.theme==='$theme'")
