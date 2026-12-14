@@ -197,7 +197,10 @@ function monitor(d){
  }
  card('Enerji və sistem',row('Batareya',val(m.battery,'%')),row('Vəziyyət',m.charge),row('Batareya temperaturu',val(m.temp,' °C'),m.temp>=42?'warn':''),
  row('İstilik səviyyəsi',['Normal','Yüngül','Orta','Yüksək','Kritik','Fövqəladə','Sönmə'][m.thermal]),
- row('CPU · əlçatan nüvə',m.cores),row('CPU temperaturu',val(m.cpuTemp,' °C')),row('CPU yükü',val(m.cpuLoad,'%')),row('Şəbəkə',m.network),btn('Yenilə',refresh));
+ row('CPU · əlçatan nüvə',m.cores),row('CPU temperaturu',val(m.cpuTemp,' °C')),
+ row('Bu tətbiqin CPU yükü',m.cpuLoad==null?na:m.cpuLoad.toFixed(1)+'%'),
+ note('Prosesin CPU vaxtı bir nüvəyə görə ölçülür. Bir neçə nüvədə 100%-i keçə bilər.'),
+ row('Şəbəkə',m.network),btn('Yenilə',refresh));
  const n=card('Tətbiqlərin yaddaşı',note('Başqa tətbiqlərin qorunan keşini səssiz silmək olmur. Ayarlarda “Yaddaş və keş” bölməsini açın. Məlumatları silməyin.'));
  if(!m.usage)n.append(note('Digər görünən tətbiqlərin statistikası üçün istifadə icazəsi lazımdır.'),action('İstifadə icazəsi','usage'));
  if(!d.apps)n.append(btn('Siyahını göstər',()=>go('monitor','apps')));

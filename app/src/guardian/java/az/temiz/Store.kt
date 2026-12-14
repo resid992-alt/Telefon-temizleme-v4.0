@@ -7,7 +7,7 @@ import android.database.sqlite.SQLiteOpenHelper
 import org.json.JSONArray
 import org.json.JSONObject
 
-internal class Store private constructor(c: Context) : SQLiteOpenHelper(c, "guardian.db", null, 1) {
+internal class Store private constructor(c: Context) : SQLiteOpenHelper(c, "guardian.db", null, 2) {
     companion object {
         @Volatile private var instance: Store? = null
         fun db(c: Context) = (instance ?: synchronized(this) {
@@ -20,7 +20,7 @@ internal class Store private constructor(c: Context) : SQLiteOpenHelper(c, "guar
                 state TEXT, seen INTEGER DEFAULT 0, errors INTEGER DEFAULT 0, free INTEGER, scope TEXT)""",
             """CREATE TABLE queue(id INTEGER PRIMARY KEY, uri TEXT UNIQUE, path TEXT, pos INTEGER DEFAULT 0)""",
             """CREATE TABLE files(id INTEGER PRIMARY KEY AUTOINCREMENT, physical TEXT UNIQUE, uri TEXT, path TEXT,
-                parent TEXT, name TEXT, mime TEXT, bytes INTEGER, modified INTEGER, generation INTEGER, tags TEXT, run INTEGER,
+                parent TEXT, name TEXT, mime TEXT, bytes INTEGER, modified INTEGER, generation INTEGER, version TEXT, tags TEXT, run INTEGER,
                 digest TEXT, visual INTEGER, evaluated INTEGER DEFAULT 0, original INTEGER DEFAULT 0)""",
             "CREATE INDEX sized ON files(run,bytes)",
             "CREATE INDEX hashes ON files(run,digest)",
@@ -35,7 +35,9 @@ internal class Store private constructor(c: Context) : SQLiteOpenHelper(c, "guar
             "CREATE TABLE exclusions(path TEXT PRIMARY KEY, folder INTEGER)"
         ).forEach { db.execSQL(it) }
     }
-    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) = error("Migration required")
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        if (oldVersion < 2) db.execSQL("ALTER TABLE files ADD COLUMN version TEXT")
+    }
 }
 
 internal fun SQLiteDatabase.queryRows(sql: String, vararg args: Any): JSONArray =

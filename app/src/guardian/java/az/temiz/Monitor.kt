@@ -10,7 +10,7 @@ import android.content.pm.ApplicationInfo
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.os.*
-import android.os.storage.StorageManager
+import android.os.Process
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -18,6 +18,18 @@ internal fun JSONObject.field(name: String, value: Any?) = put(name, value ?: JS
 internal val Context.prefs get() = getSharedPreferences("guardian5", Context.MODE_PRIVATE)
 
 internal object Monitor {
+    private var previousCpu: Pair<Long, Long>? = null
+
+    private fun processLoad(): Double? {
+        val at = SystemClock.elapsedRealtime()
+        val ticks = Process.getElapsedCpuTime()
+        val old = previousCpu
+        if (old != null && at - old.first < 1000) return null
+        previousCpu = at to ticks
+        if (old == null || ticks < old.second) return null
+        // CPU time for this process only, normalised to a single logical core.
+        return (ticks - old.second) * 100.0 / (at - old.first)
+    }
     fun usage(c: Context) = runCatching {
         c.getSystemService(AppOpsManager::class.java).unsafeCheckOpNoThrow(
             AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), c.packageName
@@ -75,13 +87,18 @@ internal object Monitor {
             else -> null
         }
         val thermal = runCatching { c.getSystemService(PowerManager::class.java).currentThermalStatus }.getOrNull()
+        val cpuTemp = runCatching {
+            c.getSystemService(HardwarePropertiesManager::class.java).getDeviceTemperatures(
+                HardwarePropertiesManager.DEVICE_TEMPERATURE_CPU, HardwarePropertiesManager.TEMPERATURE_CURRENT)
+                .filter { it.isFinite() && it != HardwarePropertiesManager.UNDEFINED_TEMPERATURE }.maxOrNull()
+        }.getOrNull()
         val sample = JSONObject().put("time", now)
             .field("ram", ram?.totalMem).field("available", ram?.availMem)
             .field("disk", disk?.totalBytes).field("free", disk?.availableBytes)
             .field("battery", if (scale != null && scale > 0 && level != null && level in 0..scale) level * 100 / scale else null)
             .field("charge", charge).field("temp", value(BatteryManager.EXTRA_TEMPERATURE)?.div(10.0))
             .field("thermal", thermal).field("cores", Runtime.getRuntime().availableProcessors().takeIf { it > 0 })
-            .field("cpuTemp", null).field("cpuLoad", null)
+            .field("cpuTemp", cpuTemp).field("cpuLoad", if (record) processLoad() else null)
         val history = runCatching { JSONArray(c.prefs.getString("samples","[]")) }.getOrDefault(JSONArray())
         if (record && (history.length() == 0 || now - history.getJSONObject(history.length()-1).getLong("time") >= 60_000)) {
             while (history.length() >= 168) history.remove(0)

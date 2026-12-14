@@ -25,7 +25,13 @@ internal object Access {
     fun media(c: Context) = (permissions().toList()+audio()).filter { granted(c,it) }
     fun roots(c: Context) = c.contentResolver.persistedUriPermissions.filter { it.isReadPermission }
         .map { it.uri }.sortedBy { it.toString() }
-    fun scope(c: Context) = (media(c) + roots(c).map { it.toString() }).joinToString("|")
+    fun scope(c: Context):String {
+        val mediaAccess=media(c)
+        val resources=mediaAccess + roots(c).map { it.toString() }
+        if(mediaAccess.isEmpty()) return resources.joinToString("|")
+        val version=runCatching { MediaStore.getVersion(c,MediaStore.VOLUME_EXTERNAL_PRIMARY) }.getOrNull()
+        return (resources+listOf(version ?: "unknown",c.prefs.getLong("selection",0).toString())).joinToString("|")
+    }
     fun describe(c: Context) = JSONObject().put("roots",JSONArray(roots(c).map {
         if (Docs.isTreeUri(it)) Docs.getTreeDocumentId(it) else Docs.getDocumentId(it)
     })).put("audio",granted(c,audio())).put("visual", when {
@@ -37,6 +43,9 @@ internal object Access {
 
 internal class Catalogue(private val c: Context, private val db: SQLiteDatabase) {
     private val resolver = c.contentResolver
+    private val currentVersion by lazy {
+        runCatching { MediaStore.getVersion(c,MediaStore.VOLUME_EXTERNAL_PRIMARY) }.getOrNull()
+    }
     private val media = MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
     private val columns = arrayOf(Docs.Document.COLUMN_DOCUMENT_ID,Docs.Document.COLUMN_DISPLAY_NAME,
         Docs.Document.COLUMN_MIME_TYPE,Docs.Document.COLUMN_SIZE,Docs.Document.COLUMN_LAST_MODIFIED)
@@ -93,7 +102,7 @@ internal class Catalogue(private val c: Context, private val db: SQLiteDatabase)
                 "_id>? AND media_type IN (1,2,3) AND is_pending=0 AND is_trashed=0",arrayOf(pos.toString()),"_id ASC")
                 else resolver.query(target,columns,null,null,null)
             requireNotNull(cursor).use { cur ->
-                require(!cur.extras.getBoolean("loading"))
+                require(!cur.extras.getBoolean(Docs.EXTRA_LOADING))
                 if (uri != media && pos>0) cur.moveToPosition(pos.toInt()-1)
                 db.atomic {
                     var next = pos
@@ -157,14 +166,16 @@ internal class Catalogue(private val c: Context, private val db: SQLiteDatabase)
         if(Protection.system(path)) return
         val old=db.row("SELECT * FROM files WHERE physical=?",path)
         if(old?.optLong("run")==run) return
+        val version=if(uri.authority==MediaStore.AUTHORITY) currentVersion else null
         val same=old!=null && size!=null && mtime!=null && mtime>0 && old.optLong("bytes",-1)==size &&
             old.optLong("modified")==mtime && old.optString("uri")==uri.toString() &&
-            (generation==null || old.optLong("generation",-1)==generation)
+            (uri.authority!=MediaStore.AUTHORITY || (version!=null && old.optString("version")==version &&
+                generation!=null && old.optLong("generation",-1)==generation))
         val tags=FileRules.tags(path,size,mtime,System.currentTimeMillis(),type==FileRules.DIR)
         db.change("""INSERT OR REPLACE INTO files
-            (physical,uri,path,parent,name,mime,bytes,modified,tags,run,digest,visual,original,generation)
-            VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",path,uri.toString(),path,parent,name,type,size,mtime,tags,run,
+            (physical,uri,path,parent,name,mime,bytes,modified,tags,run,digest,visual,original,generation,version)
+            VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",path,uri.toString(),path,parent,name,type,size,mtime,tags,run,
             if(same) old?.optional("digest") else null, if(same) old?.optional("visual") else null,
-            old?.optInt("original") ?: 0,generation)
+            old?.optInt("original") ?: 0,generation,version)
     }
 }

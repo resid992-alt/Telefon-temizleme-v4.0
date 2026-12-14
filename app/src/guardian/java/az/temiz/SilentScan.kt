@@ -9,20 +9,19 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 internal object Plan {
     private const val NAME = "guardian.periodic"
-    fun configure(c: Context, minutes: Long, enabled: Boolean, charging: Boolean) {
+    fun configure(c: Context, minutes: Long, enabled: Boolean, charging: Boolean): Operation {
         require(minutes in 15..43200)
         val wm = WorkManager.getInstance(c)
         c.prefs.edit().putBoolean("scheduled",enabled).putLong("minutes",minutes)
             .putBoolean("charging",charging).apply()
         if (!enabled) {
-            wm.cancelUniqueWork(NAME)
-            return
+            return wm.cancelUniqueWork(NAME)
         }
         val constraints = Constraints.Builder().setRequiresBatteryNotLow(true)
             .setRequiresStorageNotLow(true).setRequiresCharging(charging).build()
         val request = PeriodicWorkRequestBuilder<SilentScan>(minutes, TimeUnit.MINUTES)
             .setConstraints(constraints).setInitialDelay(minutes,TimeUnit.MINUTES).build()
-        wm.enqueueUniquePeriodicWork(NAME, ExistingPeriodicWorkPolicy.UPDATE, request)
+        return wm.enqueueUniquePeriodicWork(NAME, ExistingPeriodicWorkPolicy.UPDATE, request)
     }
 }
 
@@ -50,8 +49,8 @@ internal object ScanEngine {
 
     fun run(c: Context, manual: Boolean, stopped: () -> Boolean = { false }) {
         if (!busy.compareAndSet(false,true)) return
-        val db = Store.db(c)
         try {
+            val db = Store.db(c)
             abort.set(false)
             if (manual) c.prefs.edit().putBoolean("paused",false).apply()
             if (c.prefs.getBoolean("paused",false)) return
@@ -74,7 +73,7 @@ internal object ScanEngine {
             if (abort.get() || stopped()) state="paused"
             if (state != "done") db.change("UPDATE runs SET state=? WHERE id=? AND ended IS NULL",state,run)
         } catch (_: Exception) {
-            db.execSQL("UPDATE runs SET state='error' WHERE ended IS NULL")
+            runCatching { Store.db(c).execSQL("UPDATE runs SET state='error' WHERE ended IS NULL") }
         } finally { busy.set(false) }
     }
 }

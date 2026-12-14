@@ -39,6 +39,13 @@ internal class Recovery(private val c: Context, private val db: SQLiteDatabase) 
         require(src.authority=="com.android.externalstorage.documents" && f.getString("mime")!=FileRules.DIR)
         val size=f.getLong("bytes")
         require(size>=0 && size < c.noBackupFilesDir.usableSpace-64L*1024*1024)
+        val info=arrayOf(Docs.Document.COLUMN_DISPLAY_NAME,Docs.Document.COLUMN_SIZE,
+            Docs.Document.COLUMN_LAST_MODIFIED,Docs.Document.COLUMN_FLAGS)
+        require(cr.query(src,info,null,null,null)?.use {
+            it.moveToFirst() && it.getString(0)==f.getString("name") && !it.isNull(1) && it.getLong(1)==size &&
+                (f.isNull("modified") || it.getLong(2)==f.getLong("modified")) &&
+                it.getInt(3) and Docs.Document.FLAG_SUPPORTS_DELETE != 0
+        }==true)
         val id=reserve(f,"copying")
         val copy=vault(id)
         var ready=false

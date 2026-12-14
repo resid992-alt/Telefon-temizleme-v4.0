@@ -1,7 +1,7 @@
 package az.temiz
 
 import android.Manifest
-import android.app.Activity
+import android.appwidget.AppWidgetManager
 import android.content.*
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
@@ -10,6 +10,7 @@ import android.provider.MediaStore
 import android.view.ViewGroup
 import android.webkit.WebView
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.work.WorkManager
 import org.junit.Assert.*
 import org.junit.Test
 import java.util.concurrent.ArrayBlockingQueue
@@ -23,6 +24,16 @@ class DeviceTest {
     @Test fun offlineWorkflow() {
         assertEquals("az.temiz.cleaner",c.packageName)
         assertEquals(PackageManager.PERMISSION_DENIED,c.checkSelfPermission(Manifest.permission.INTERNET))
+        val service=c.packageManager.getServiceInfo(ComponentName(c,CleanTileService::class.java),0)
+        assertEquals(Manifest.permission.BIND_QUICK_SETTINGS_TILE,service.permission)
+        assertTrue(AppWidgetManager.getInstance(c).installedProviders.any {
+            it.provider==ComponentName(c,CleanWidgetProvider::class.java)
+        })
+        Plan.configure(c,1440,true,true).result.get(10,TimeUnit.SECONDS)
+        val wm=WorkManager.getInstance(c)
+        assertTrue(wm.getWorkInfosForUniqueWork("guardian.periodic").get(10,TimeUnit.SECONDS).any { !it.state.isFinished })
+        Plan.configure(c,1440,false,true).result.get(10,TimeUnit.SECONDS)
+        assertTrue(wm.getWorkInfosForUniqueWork("guardian.periodic").get(10,TimeUnit.SECONDS).none { !it.state.isFinished })
         assertTrue(Access.media(c).isEmpty())
         val old=c.getSharedPreferences("s",0)
         old.edit().putStringSet("wl",setOf("legacy.fixture")).commit()
@@ -49,6 +60,10 @@ class DeviceTest {
             fail("UI assertion $check failed. "+eval("document.body.innerText"))
         }
         waitFor("document.body.innerText.includes('Resurs istifadəsi')")
+        for(theme in listOf("light","amoled","dark")) {
+            eval("act('theme',{theme:'$theme'})")
+            waitFor("document.documentElement.dataset.theme==='$theme'")
+        }
         for(page in listOf("deep","clean","safe","dup","monitor","plan","recover","settings","home")) {
             eval("go('$page')")
             waitFor("!!document.querySelector('main section') && document.querySelector('h1').textContent===pages['$page']")
@@ -100,7 +115,7 @@ class DeviceTest {
             val (id,_)=recovery.request(other,"trash")
             assertFalse(recovery.result(id,"trash",false))
             assertNull(recovery.item(id))
-            val (rid,_ignored)=recovery.request(other,"trash")
+            val (rid,_)=recovery.request(other,"trash")
             fun trash(on:Boolean) {
                 val v=ContentValues().apply { put(MediaStore.MediaColumns.IS_TRASHED,if(on)1 else 0) }
                 assertEquals(1,resolver.update(android.net.Uri.parse(other.getString("uri")),v,null,null))

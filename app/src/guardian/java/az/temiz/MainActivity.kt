@@ -4,7 +4,6 @@ import android.annotation.SuppressLint
 import android.app.*
 import android.app.job.JobScheduler
 import android.content.Intent
-import android.graphics.Bitmap
 import android.net.Uri
 import android.os.*
 import android.provider.DocumentsContract
@@ -13,7 +12,6 @@ import android.provider.Settings
 import android.webkit.*
 import android.widget.ImageView
 import android.widget.Toast
-import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayInputStream
 import java.util.concurrent.Executors
@@ -237,6 +235,7 @@ class MainActivity : Activity() {
     }
     override fun onRequestPermissionsResult(code:Int,p:Array<out String>,r:IntArray) {
         super.onRequestPermissionsResult(code,p,r)
+        if(code==1) prefs.edit().putLong("selection",System.currentTimeMillis()).apply()
         js("refresh()")
     }
     override fun onActivityResult(code:Int,result:Int,data:Intent?) {
