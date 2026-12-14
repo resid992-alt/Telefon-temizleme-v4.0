@@ -20,7 +20,7 @@ internal class Store private constructor(c: Context) : SQLiteOpenHelper(c, "guar
                 state TEXT, seen INTEGER DEFAULT 0, errors INTEGER DEFAULT 0, free INTEGER, scope TEXT)""",
             """CREATE TABLE queue(id INTEGER PRIMARY KEY, uri TEXT UNIQUE, path TEXT, pos INTEGER DEFAULT 0)""",
             """CREATE TABLE files(id INTEGER PRIMARY KEY AUTOINCREMENT, physical TEXT UNIQUE, uri TEXT, path TEXT,
-                parent TEXT, name TEXT, mime TEXT, bytes INTEGER, modified INTEGER, tags TEXT, run INTEGER,
+                parent TEXT, name TEXT, mime TEXT, bytes INTEGER, modified INTEGER, generation INTEGER, tags TEXT, run INTEGER,
                 digest TEXT, visual INTEGER, evaluated INTEGER DEFAULT 0, original INTEGER DEFAULT 0)""",
             "CREATE INDEX sized ON files(run,bytes)",
             "CREATE INDEX hashes ON files(run,digest)",
